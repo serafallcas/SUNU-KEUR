@@ -1,0 +1,54 @@
+/* Carte Leaflet : habillage du site (pins de prix, clusters, contrôles, plein écran) */
+#lmap.leaflet-container{font:inherit;font-size:13px;background:var(--ocean)}
+#lmap .leaflet-tile{image-rendering:auto}
+
+/* Pins de prix : couleur = standing ; plein = annonce réelle, contour = repère de prix */
+.kf-pin{--c:var(--moy);position:absolute;left:0;top:0;transform:translate(-50%,calc(-100% - 7px));
+  padding:4px 9px;border-radius:999px;white-space:nowrap;font-weight:800;font-size:12px;line-height:1.25;letter-spacing:.01em;
+  background:var(--surface);color:var(--c);border:2px solid var(--c);box-shadow:0 2px 6px rgba(15,37,38,.28);
+  transition:transform .12s ease,box-shadow .12s ease;cursor:pointer;font-variant-numeric:tabular-nums}
+.kf-pin::after{content:"";position:absolute;left:50%;bottom:-7px;width:10px;height:10px;transform:translateX(-50%) rotate(45deg);
+  background:inherit;border-right:2px solid var(--c);border-bottom:2px solid var(--c);border-radius:0 0 3px 0}
+.kf-pin.st-eco{--c:var(--eco)}.kf-pin.st-moy{--c:var(--moy)}.kf-pin.st-haut{--c:var(--haut)}
+.kf-pin.real{background:var(--c);color:#fff;border-color:#fff}
+.kf-pin.real::after{border-color:#fff}
+.kf-pin.fav::before{content:"♥";margin-right:4px}
+.leaflet-marker-icon:hover .kf-pin,.kf-hl .kf-pin,.leaflet-marker-icon:focus-visible .kf-pin{transform:translate(-50%,calc(-100% - 7px)) scale(1.15);box-shadow:0 4px 14px rgba(15,37,38,.4)}
+.leaflet-marker-icon:focus-visible{outline:none}
+
+/* Clusters */
+.kf-cluster{position:relative;width:40px;height:40px;border-radius:50%;display:grid;place-items:center;
+  background:var(--accent);color:var(--accent-ink,#fff);border:3px solid #fff;box-shadow:0 0 0 6px color-mix(in srgb,var(--accent) 28%,transparent),0 3px 10px rgba(0,0,0,.3);
+  font-weight:800;font-size:14px;transition:transform .12s ease}
+.leaflet-marker-icon:hover .kf-cluster,.kf-hl .kf-cluster{transform:scale(1.12)}
+
+/* CIBLE : losange soleil avec halo pulsé */
+.kf-cible{position:relative;width:30px;height:30px;display:grid;place-items:center;background:none;border:0;box-shadow:none;transform:none}
+.kf-cible span{width:20px;height:20px;background:var(--sun);border:3px solid #0F2526;border-radius:4px;transform:rotate(45deg);box-shadow:0 3px 10px rgba(0,0,0,.4)}
+.kf-cible::before{content:"";position:absolute;inset:-6px;border-radius:50%;background:var(--sun);opacity:.35;animation:kfPulse 2s ease-out infinite}
+@keyframes kfPulse{from{transform:scale(.5);opacity:.5}to{transform:scale(1.6);opacity:0}}
+@media (prefers-reduced-motion:reduce){.kf-cible::before{animation:none}}
+
+/* Info-bulles */
+#lmap .leaflet-tooltip{background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;box-shadow:0 6px 20px rgba(0,0,0,.18);font-size:12.5px;line-height:1.4;max-width:260px;white-space:normal}
+#lmap .leaflet-tooltip-top::before{border-top-color:var(--surface)}
+.kf-tip b{font-size:13px}
+
+/* Contrôles */
+#lmap .leaflet-bar{border:1px solid var(--line);background-clip:border-box;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.12)}
+#lmap .leaflet-bar a{width:36px;height:36px;line-height:36px;font-size:18px;background:var(--surface);color:var(--fg);border-bottom:1px solid var(--line);display:grid;place-items:center}
+#lmap .leaflet-bar a:last-child{border-bottom:0}
+#lmap .leaflet-bar a,#lmap .leaflet-touch .leaflet-bar a{border-radius:0}
+#lmap .leaflet-bar a:hover{background:var(--surface-2,#eef2f1)}
+#lmap .kf-ctrl svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#lmap .leaflet-control-scale-line{background:color-mix(in srgb,var(--surface) 80%,transparent);border-color:var(--fg);color:var(--fg)}
+#lmap .leaflet-control-attribution{background:color-mix(in srgb,var(--surface) 80%,transparent);color:var(--muted);font-size:10.5px}
+#lmap .leaflet-control-attribution a{color:inherit}
+
+/* Plein écran */
+.mapbox.is-full{position:fixed!important;inset:0;z-index:3000;height:auto!important;max-height:none;border-radius:0;border:0}
+html.kf-noscroll,html.kf-noscroll body{overflow:hidden}
+.kf-full-anc{z-index:3000!important;transform:none!important;filter:none!important}
+.mapbox:fullscreen{width:100vw;height:100vh!important;border-radius:0;border:0}
+.mapbox.is-full .mapmodes{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1000;margin:0;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);flex-wrap:nowrap}
+@media (max-width:600px){.mapbox.is-full .mapmodes{top:auto;bottom:28px}}
