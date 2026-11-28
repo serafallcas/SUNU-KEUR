@@ -1,5 +1,8 @@
-import Leaflet from 'leaflet';
-window.L = Leaflet;
+import './leaflet-setup.js';
+import 'leaflet.markercluster';
+import 'leaflet/dist/leaflet.css';
+import 'leaflet.markercluster/dist/MarkerCluster.css';
+import './map.css';
 
 const COLLECT = "28/11/2026";
 const SRC = {
@@ -375,35 +378,95 @@ window.LM=null;
 (function initLeaflet(){
   const LF=window.L;if(!LF||!LF.map){schemaMode("blocked");return;}
   const el=$("#lmap");el.hidden=false;
-  const map=LF.map(el,{zoomControl:true,attributionControl:true,preferCanvas:false}).setView([14.71,-17.46],13);
-  const plan=LF.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:20,subdomains:"abcd",attribution:"© OpenStreetMap, © CARTO"});
-  const sat=LF.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:19,attribution:"Imagerie © Esri, Maxar, Earthstar Geographics"});
+  const box=el.closest(".mapbox");
+  const map=LF.map(el,{zoomControl:false,attributionControl:true,maxZoom:20,worldCopyJump:false}).setView([14.71,-17.46],13);
+  map.attributionControl.setPrefix(false);
+  // Fonds de carte haute définition : tuiles @2x sur écrans Retina, sur-zoom au-delà de la résolution native
+  const plan=LF.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:20,maxNativeZoom:20,subdomains:"abcd",attribution:"© OpenStreetMap · © CARTO",crossOrigin:true});
+  const esri=p=>`https://server.arcgisonline.com/ArcGIS/rest/services/${p}/MapServer/tile/{z}/{y}/{x}`;
+  const sat=LF.layerGroup([
+    LF.tileLayer(esri("World_Imagery"),{maxZoom:20,maxNativeZoom:19,attribution:"Imagerie © Esri, Maxar, Earthstar Geographics"}),
+    LF.tileLayer(esri("Reference/World_Transportation"),{maxZoom:20,maxNativeZoom:19,opacity:.85}),
+    LF.tileLayer(esri("Reference/World_Boundaries_and_Places"),{maxZoom:20,maxNativeZoom:19})
+  ]);
+  const tileLayers=[plan,...sat.getLayers()];
   let ok=false,errs=0,dead=false;
-  const fail=()=>{if(ok||dead)return;dead=true;window.LM=null;[plan,sat].forEach(t=>t.off());schemaMode("blocked");};
-  [plan,sat].forEach(t=>{t.on("tileload",()=>{if(!ok){ok=true;setNote("Plan : © OpenStreetMap, CARTO. Satellite : © Esri. Positions des quartiers approximatives ; ouvrez une fiche pour l'itinéraire Google Maps.");}});t.on("tileerror",()=>{if(++errs>=3)fail();});});
-  plan.addTo(map);setTimeout(fail,7000);
+  const fail=()=>{if(ok||dead)return;dead=true;window.LM=null;tileLayers.forEach(t=>t.off());schemaMode("blocked");};
+  tileLayers.forEach(t=>{t.on("tileload",()=>{if(!ok){ok=true;setNote("Plan : © OpenStreetMap, CARTO. Satellite : © Esri. Positions des quartiers approximatives ; ouvrez une fiche pour l'itinéraire Google Maps.");}});t.on("tileerror",()=>{if(++errs>=3)fail();});});
+  plan.addTo(map);setTimeout(fail,8000);
   $("#map").style.visibility="hidden";document.querySelector(".zoombtns").hidden=true;
-  const pins=LF.layerGroup().addTo(map),rings=LF.layerGroup().addTo(map);let cm=null,cur="plan";
-  const icon=LF.divIcon({className:"",html:'<div class="kf-cible" title="CIBLE"></div>',iconSize:[22,22],iconAnchor:[11,11]});
+
+  // Contrôles : zoom, plein écran, recentrer sur la CIBLE, échelle
+  LF.control.zoom({position:"topright",zoomInTitle:"Zoomer",zoomOutTitle:"Dézoomer"}).addTo(map);
+  const Btns=LF.Control.extend({options:{position:"topright"},onAdd(){
+    const c=LF.DomUtil.create("div","leaflet-bar kf-ctrl");
+    const mk=(html,title,fn)=>{const a=LF.DomUtil.create("a","",c);a.href="#";a.role="button";a.title=title;a.setAttribute("aria-label",title);a.innerHTML=html;
+      LF.DomEvent.on(a,"click",e=>{LF.DomEvent.preventDefault(e);fn(a);});return a;};
+    const fsIn='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+    const fsOut='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+    const fs=mk(fsIn,"Plein écran",()=>toggleFull());
+    mk('<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>',"Centrer sur la CIBLE",()=>map.flyTo([S.cible.lat,S.cible.lon],Math.max(map.getZoom(),14),{duration:.6}));
+    LF.DomEvent.disableClickPropagation(c);
+    toggleFull.sync=on=>{fs.innerHTML=on?fsOut:fsIn;fs.title=on?"Quitter le plein écran":"Plein écran";fs.setAttribute("aria-label",fs.title);};
+    return c;}});
+  // Plein écran natif quand le navigateur le permet (sort des contextes d'empilement), sinon plein écran CSS (iPhone)
+  function toggleFull(force){
+    const on=typeof force==="boolean"?force:!box.classList.contains("is-full");
+    if(force===undefined&&box.requestFullscreen){
+      if(on)box.requestFullscreen().catch(()=>applyFull(true));else if(document.fullscreenElement)document.exitFullscreen().catch(()=>applyFull(false));else applyFull(false);
+      return;}
+    applyFull(on);
+  }
+  document.addEventListener("fullscreenchange",()=>applyFull(document.fullscreenElement===box));
+  function applyFull(on){
+    box.classList.toggle("is-full",on);document.documentElement.classList.toggle("kf-noscroll",on);
+    for(let a=box.parentElement;a&&a!==document.body;a=a.parentElement)a.classList.toggle("kf-full-anc",on);
+    const modes=$("#mapmodes");if(on)box.appendChild(modes);else box.before(modes);
+    toggleFull.sync&&toggleFull.sync(on);
+    setTimeout(()=>map.invalidateSize({pan:false}),60);
+  }
+  new Btns().addTo(map);
+  LF.control.scale({imperial:false,position:"bottomleft"}).addTo(map);
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!document.fullscreenElement&&box.classList.contains("is-full"))toggleFull(false);});
+  // La carte se recalcule quand son conteneur change de taille (colonne collante, mobile, plein écran)
+  if("ResizeObserver" in window)new ResizeObserver(()=>map.invalidateSize({pan:false})).observe(el);
+
+  // Marqueurs : étiquettes de prix façon « pin », couleur = standing, regroupés quand ils se chevauchent
+  const short=v=>v==null?"?":v>=1e6?(Math.round(v/1e5)/10).toString().replace(".",",")+" M":Math.round(v/1e3)+" k";
+  const pins=LF.markerClusterGroup?LF.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:34,spiderfyOnMaxZoom:true,disableClusteringAtZoom:16,
+    iconCreateFunction:cl=>{const n=cl.getChildCount();const ps=cl.getAllChildMarkers().map(m=>m.options.kfPrice).filter(v=>v!=null);
+      const title=`${n} logements${ps.length?` · dès ${fmt(Math.min(...ps))} F/mois`:""} · cliquez pour zoomer`;
+      return LF.divIcon({className:"",html:`<div class="kf-cluster" title="${title}"><b>${n}</b></div>`,iconSize:[40,40],iconAnchor:[20,20]});}}).addTo(map):LF.layerGroup().addTo(map);
+  const rings=LF.layerGroup().addTo(map);let cm=null,cur="plan";const byId=new Map();
+  const icon=LF.divIcon({className:"",html:'<div class="kf-cible" title="CIBLE"><span></span></div>',iconSize:[30,30],iconAnchor:[15,15]});
   map.on("click",e=>{if(!S.placing)return;const {lat,lng}=e.latlng;const near=PLACES.map(p=>[p,km(lat,lng,p[1],p[2])]).sort((a,b)=>a[1]-b[1])[0];
     setCible({name:near[1]<1.5?`près de ${near[0][0]}`:`point ${lat.toFixed(4)}, ${lng.toFixed(4)}`,lat,lon:lng},false);S.placing=false;$("#placeBtn").setAttribute("aria-pressed","false");$("#placeBtn").textContent="Placer la CIBLE sur la carte";el.style.cursor="";});
   $("#placeBtn").addEventListener("click",()=>{if(window.LM)el.style.cursor=S.placing?"crosshair":"";});
+  // Survol d'une fiche de la liste : on met son marqueur en avant
+  const list=$("#list");
+  list.addEventListener("mouseover",e=>{const c=e.target.closest(".card[data-id]");if(c&&window.LM)window.LM.hl(c.dataset.id,true);});
+  list.addEventListener("mouseout",e=>{const c=e.target.closest(".card[data-id]");if(c&&!c.contains(e.relatedTarget)&&window.LM)window.LM.hl(c.dataset.id,false);});
   window.LM={
-    fit(name){const [n,s,w,e]=VIEWS[name];map.fitBounds([[s,w],[n,e]],{padding:[10,10]});},
-    draw(r){if(dead)return;pins.clearLayers();rings.clearLayers();
-      const sc={eco:tok("--eco"),moy:tok("--moy"),haut:tok("--haut")},sun=tok("--sun");
+    fit(name){const [n,s,w,e]=VIEWS[name];map.fitBounds([[s,w],[n,e]],{padding:[24,24]});},
+    draw(r){if(dead)return;pins.clearLayers();rings.clearLayers();byId.clear();
       r.slice().reverse().forEach(x=>{const real=x.kind==="real";
-        const m=LF.circleMarker([x.lat,x.lon],{radius:real?9:7,color:real?"#fff":sc[x.st],weight:real?2:3,fillColor:sc[x.st],fillOpacity:real?1:.25}).addTo(pins);
-        const t=document.createElement("div");const b=document.createElement("b");b.textContent=x.title;t.append(b,document.createElement("br"),`${x.kind==="ref"?fmt(x.lo)+" – "+fmt(x.hi):(x.price==null?"Prix sur demande":fmt(x.price))} F · ${x.d.toFixed(1).replace(".",",")} km`);
-        m.bindTooltip(t,{direction:"top",offset:[0,-6]});m.on("click",()=>openDrawer(x.id));});
-      const c=[S.cible.lat,S.cible.lon];
-      [2,5,10,25].forEach(k=>LF.circle(c,{radius:k*1000,color:sun,weight:1.5,dashArray:"4 6",fill:false,interactive:false}).addTo(rings));
-      if(S.dist<300)LF.circle(c,{radius:S.dist*1000,color:sun,weight:2,fillColor:sun,fillOpacity:.08,interactive:false}).addTo(rings);
-      if(cm)cm.setLatLng(c);else{cm=LF.marker(c,{icon,draggable:true,zIndexOffset:1000,title:"CIBLE (déplaçable)"}).addTo(map);
+        const label=x.kind==="ref"?"≈ "+short(Math.round((x.lo+x.hi)/2)):(x.price==null?"Prix ?":short(x.price));
+        const ic=LF.divIcon({className:"",html:`<div class="kf-pin st-${x.st}${real?" real":""}${FAV.has(x.id)?" fav":""}">${label}</div>`,iconSize:null});
+        const m=LF.marker([x.lat,x.lon],{icon:ic,riseOnHover:true,keyboard:true,title:x.title,alt:x.title,kfPrice:x.kind==="ref"?x.lo:x.price});
+        const t=document.createElement("div");t.className="kf-tip";const b=document.createElement("b");b.textContent=x.title;
+        t.append(b,document.createElement("br"),`${x.kind==="ref"?fmt(x.lo)+" – "+fmt(x.hi):(x.price==null?"Prix sur demande":fmt(x.price))} F/mois · ${x.d.toFixed(1).replace(".",",")} km de la CIBLE`);
+        m.bindTooltip(t,{direction:"top",offset:[0,-34],opacity:1});m.on("click",()=>openDrawer(x.id));
+        pins.addLayer(m);byId.set(x.id,m);});
+      const c=[S.cible.lat,S.cible.lon],sun=tok("--sun");
+      [2,5,10,25].forEach(k=>LF.circle(c,{radius:k*1000,color:sun,weight:1.2,opacity:.7,dashArray:"3 7",fill:false,interactive:false}).addTo(rings));
+      if(S.dist<300)LF.circle(c,{radius:S.dist*1000,color:sun,weight:2,fillColor:sun,fillOpacity:.07,interactive:false}).addTo(rings);
+      if(cm)cm.setLatLng(c);else{cm=LF.marker(c,{icon,draggable:true,zIndexOffset:2000,title:"CIBLE (déplaçable)"}).addTo(map);
         cm.on("dragend",()=>{const p=cm.getLatLng();setCible({name:`point ${p.lat.toFixed(4)}, ${p.lng.toFixed(4)}`,lat:p.lat,lon:p.lng},false);});}
     },
-    hl(id,on){pins.eachLayer(l=>{});},
-    mode(mde){map.invalidateSize();if(mde===cur)return;map.removeLayer(cur==="sat"?sat:plan);(mde==="sat"?sat:plan).addTo(map);cur=mde;}
+    hl(id,on){const m=byId.get(id);if(!m)return;
+      const vis=pins.getVisibleParent?pins.getVisibleParent(m):m;const elx=vis&&vis.getElement&&vis.getElement();
+      if(elx){elx.classList.toggle("kf-hl",on);elx.style.zIndex=on?"9999":"";}},
+    mode(mde){map.invalidateSize();if(mde===cur)return;map.removeLayer(cur==="sat"?sat:plan);(mde==="sat"?sat:plan).addTo(map);cur=mde;box.classList.toggle("is-sat",mde==="sat");}
   };
   window.LM.fit(CURVIEW);window.LM.draw(LAST.length?LAST:filtered());
 })();
@@ -411,9 +474,10 @@ document.querySelectorAll("#mapmodes button").forEach(b=>b.onclick=()=>{
   const m=b.dataset.m;
   if(m==="schema"){if(window.LM){$("#lmap").hidden=true;}schemaMode();return;}
   if(!window.LM){schemaMode("blocked");return;}
+  const fromSchema=$("#lmap").hidden;
   $("#lmap").hidden=false;$("#map").style.visibility="hidden";document.querySelector(".zoombtns").hidden=true;window.LM.mode(m);
   document.querySelectorAll("#mapmodes button").forEach(x=>x.setAttribute("aria-pressed",x===b));
-  setTimeout(()=>{window.LM&&window.LM.fit(CURVIEW)},0);
+  if(fromSchema)setTimeout(()=>{window.LM&&window.LM.fit(CURVIEW)},0);
 });
 // ---- photos (db + assets) et espace administrateur ----
 function adminPanel(x){

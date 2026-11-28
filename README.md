@@ -20,7 +20,7 @@ npm run build    # build de production dans dist/
 npm run preview  # prévisualiser le build
 ```
 
-Le HTML et le CSS sont dans `index.html`, le JavaScript dans `src/main.js`. La carte utilise Leaflet installé via npm (plus de CDN).
+Le HTML et le CSS sont dans `index.html`, le JavaScript dans `src/main.js`. La carte (Leaflet + leaflet.markercluster, installés via npm) est dans `src/main.js`, son habillage dans `src/map.css`.
 
 ## Mise en ligne (GitHub Pages)
 
