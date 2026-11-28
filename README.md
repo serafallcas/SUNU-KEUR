@@ -9,9 +9,22 @@ Site moderne de recherche et de proposition de logements au Sénégal : **Dakar,
 - Carte interactive (OpenStreetMap / CARTO et vue satellite) pour **positionner l'adresse de la cible** et classer les logements par distance.
 - Itinéraire Google Maps depuis l'adresse cible.
 
+## Développement (Bolt, StackBlitz ou en local)
+
+Le projet est un projet **Vite** : il s'ouvre directement dans [Bolt](https://bolt.new) en important ce dépôt GitHub.
+
+```bash
+npm install
+npm run dev      # serveur de développement
+npm run build    # build de production dans dist/
+npm run preview  # prévisualiser le build
+```
+
+Le code du site est dans `index.html` (HTML, CSS et JavaScript en un seul fichier).
+
 ## Utilisation
 
-Le site tient dans un seul fichier, `index.html`, sans étape de build. Ouvrez-le dans un navigateur, ou publiez-le avec GitHub Pages :
+Le fichier `index.html` fonctionne aussi tel quel, sans build. Ouvrez-le dans un navigateur, ou publiez-le avec GitHub Pages :
 
 1. **Settings → Pages** du dépôt.
 2. *Source* : **Deploy from a branch**, branche `main`, dossier `/ (root)`.
