@@ -1,0 +1,15 @@
+{
+  "name": "sunu-keur",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Kër Finder Sénégal : recherche de logements à Dakar, Thiès, Petite Côte et Saint-Louis",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^5.4.11"
+  }
+}
