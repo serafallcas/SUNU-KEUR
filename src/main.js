@@ -382,10 +382,10 @@ window.LM=null;
   const map=LF.map(el,{zoomControl:false,attributionControl:true,maxZoom:20,worldCopyJump:false}).setView([14.71,-17.46],13);
   map.attributionControl.setPrefix(false);
   // Fonds de carte haute définition : tuiles @2x sur écrans Retina, sur-zoom au-delà de la résolution native
-  const plan=LF.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:20,maxNativeZoom:20,subdomains:"abcd",attribution:"© OpenStreetMap · © CARTO",crossOrigin:true});
+  const plan=LF.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",{maxZoom:20,maxNativeZoom:20,subdomains:"abcd",attribution:"© OpenStreetMap · © CARTO",crossOrigin:true,className:"kf-base"});
   const esri=p=>`https://server.arcgisonline.com/ArcGIS/rest/services/${p}/MapServer/tile/{z}/{y}/{x}`;
   const sat=LF.layerGroup([
-    LF.tileLayer(esri("World_Imagery"),{maxZoom:20,maxNativeZoom:19,attribution:"Imagerie © Esri, Maxar, Earthstar Geographics"}),
+    LF.tileLayer(esri("World_Imagery"),{maxZoom:20,maxNativeZoom:19,className:"kf-base",attribution:"Imagerie © Esri, Maxar, Earthstar Geographics"}),
     LF.tileLayer(esri("Reference/World_Transportation"),{maxZoom:20,maxNativeZoom:19,opacity:.85}),
     LF.tileLayer(esri("Reference/World_Boundaries_and_Places"),{maxZoom:20,maxNativeZoom:19})
   ]);
@@ -433,7 +433,7 @@ window.LM=null;
 
   // Marqueurs : étiquettes de prix façon « pin », couleur = standing, regroupés quand ils se chevauchent
   const short=v=>v==null?"?":v>=1e6?(Math.round(v/1e5)/10).toString().replace(".",",")+" M":Math.round(v/1e3)+" k";
-  const pins=LF.markerClusterGroup?LF.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:34,spiderfyOnMaxZoom:true,disableClusteringAtZoom:16,
+  const pins=LF.markerClusterGroup?LF.markerClusterGroup({showCoverageOnHover:false,maxClusterRadius:60,spiderfyOnMaxZoom:true,disableClusteringAtZoom:16,
     iconCreateFunction:cl=>{const n=cl.getChildCount();const ps=cl.getAllChildMarkers().map(m=>m.options.kfPrice).filter(v=>v!=null);
       const title=`${n} logements${ps.length?` · dès ${fmt(Math.min(...ps))} F/mois`:""} · cliquez pour zoomer`;
       return LF.divIcon({className:"",html:`<div class="kf-cluster" title="${title}"><b>${n}</b></div>`,iconSize:[40,40],iconAnchor:[20,20]});}}).addTo(map):LF.layerGroup().addTo(map);
@@ -447,7 +447,13 @@ window.LM=null;
   list.addEventListener("mouseover",e=>{const c=e.target.closest(".card[data-id]");if(c&&window.LM)window.LM.hl(c.dataset.id,true);});
   list.addEventListener("mouseout",e=>{const c=e.target.closest(".card[data-id]");if(c&&!c.contains(e.relatedTarget)&&window.LM)window.LM.hl(c.dataset.id,false);});
   window.LM={
-    fit(name){const [n,s,w,e]=VIEWS[name];map.fitBounds([[s,w],[n,e]],{padding:[24,24]});},
+    // Cadrage : sur la CIBLE et les logements de la zone choisie (et non sur toute la zone, souvent de l'océan)
+    fit(name){const [n,s,w,e]=VIEWS[name];const inBox=p=>p[0]<=n&&p[0]>=s&&p[1]>=w&&p[1]<=e;
+      const pts=(LAST.length?LAST:filtered()).map(x=>[x.lat,x.lon]).filter(inBox);const c=[S.cible.lat,S.cible.lon];if(inBox(c))pts.push(c);
+      const near=inBox(c)?pts.filter(p=>km(c[0],c[1],p[0],p[1])<=Math.max(8,S.dist<300?S.dist:0)):pts;
+      const use=near.length>=4?near:pts;
+      if(use.length>=2)map.fitBounds(LF.latLngBounds(use),{padding:[48,48],maxZoom:15});
+      else map.fitBounds([[s,w],[n,e]],{padding:[24,24]});},
     draw(r){if(dead)return;pins.clearLayers();rings.clearLayers();byId.clear();
       r.slice().reverse().forEach(x=>{const real=x.kind==="real";
         const label=x.kind==="ref"?"≈ "+short(Math.round((x.lo+x.hi)/2)):(x.price==null?"Prix ?":short(x.price));

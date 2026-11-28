@@ -52,3 +52,7 @@ html.kf-noscroll,html.kf-noscroll body{overflow:hidden}
 .mapbox:fullscreen{width:100vw;height:100vh!important;border-radius:0;border:0}
 .mapbox.is-full .mapmodes{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:1000;margin:0;padding:4px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 4px 14px rgba(0,0,0,.18);flex-wrap:nowrap}
 @media (max-width:600px){.mapbox.is-full .mapmodes{top:auto;bottom:28px}}
+
+/* Supprime les liserés entre tuiles (arrondis de sous-pixel) : les tuiles d'un même fond s'additionnent aux jointures */
+#lmap .kf-base .leaflet-tile-container{isolation:isolate}
+#lmap .kf-base img.leaflet-tile{mix-blend-mode:plus-lighter}
