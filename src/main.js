@@ -142,7 +142,7 @@ const docId=id=>encodeURIComponent(id).replace(/[^A-Za-z0-9]/g,"_");
 const ADMIN={on:false,can:false,db:null,assets:null};
 // ---- visuels générés (pas de photos : les annonces n'en fournissent pas de réutilisables) ----
 const COASTAL=new Set(["Almadies","Ngor","Mamelles","Ouakam","Fann Résidence","Yoff","Somone","Saly","Mbour","Warang","Yenne / Toubab Dialaw","Langue de Barbarie","Saint-Louis Île"]);
-const hash=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h);};
+const hash=s=>{let h=0;for(const c of s)h=Math.imul(Math.imul(h,31)+c.charCodeAt(0),1);return Math.abs(h);};
 const PAL={eco:["#CFE3D4","#8FBF9C","#3C8D5A"],moy:["#D3E2F2","#93B6DD","#2D6FB0"],haut:["#E5D8F0","#BFA0DA","#8A4FB8"]};
 function thumb(x){
   const h=hash(x.id),[sky,mid,deep]=PAL[x.st],sea=COASTAL.has(x.quartier),villa=/villa|maison/i.test(x.title+x.rooms)||x.st==="haut"&&x.kind==="ref";
@@ -345,10 +345,18 @@ inp.addEventListener("input",()=>{const q=norm(inp.value.trim());if(!q){ul.hidde
   ul.querySelectorAll("li[data-i]").forEach(li=>li.onmousedown=e=>{e.preventDefault();pick(sugItems[+li.dataset.i]);});});
 inp.addEventListener("keydown",e=>{if(ul.hidden)return;const lis=ul.querySelectorAll("li[data-i]");if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();sugIdx=(sugIdx+(e.key==="ArrowDown"?1:-1)+lis.length)%lis.length;lis.forEach((l,i)=>l.classList.toggle("on",i===sugIdx));}});
 inp.addEventListener("blur",()=>setTimeout(()=>ul.hidden=true,150));
+// "14.69, -17.45", "14,69 ; -17,45" ou "14.69 -17.45" -> [lat, lon] (sans regex à backtracking)
+function parseLatLon(v){
+  const num=/^-?\d+(?:[.,]\d+)?$/;
+  let parts=v.trim().split(/[;\s]+/).map(t=>t.replace(/,$/,"")).filter(Boolean);
+  if(parts.length===1){const t=parts[0].split(",");if(t.length===2)parts=t;else if(t.length===4)parts=[t[0]+"."+t[1],t[2]+"."+t[3]];}
+  if(parts.length!==2||!parts.every(t=>num.test(t)))return null;
+  return parts.map(t=>Number.parseFloat(t.replace(",",".")));
+}
 function pick(p){ul.hidden=true;setCible({name:p[0],lat:p[1],lon:p[2]});}
 $("#cibleForm").addEventListener("submit",e=>{e.preventDefault();const v=inp.value.trim();
-  const m=v.match(/^\s*(-?\d+(?:[.,]\d+)?)\s*[,; ]\s*(-?\d+(?:[.,]\d+)?)\s*$/);
-  if(m){const lat=parseFloat(m[1].replace(",",".")),lon=parseFloat(m[2].replace(",","."));if(lat>12&&lat<17&&lon>-18&&lon<-11){setCible({name:`point ${lat}, ${lon}`,lat,lon});return;}}
+  const m=parseLatLon(v);
+  if(m){const [lat,lon]=m;if(lat>12&&lat<17&&lon>-18&&lon<-11){setCible({name:`point ${lat}, ${lon}`,lat,lon});return;}}
   const p=sugIdx>=0?sugItems[sugIdx]:PLACES.find(p=>norm(p[0]).includes(norm(v)));
   if(p)pick(p);else $("#cibleStatus").textContent="Lieu non reconnu. Choisissez dans la liste, saisissez des coordonnées (ex. 14.69, -17.45) ou cliquez sur la carte.";});
 $("#placeBtn").onclick=()=>{S.placing=!S.placing;svg.classList.toggle("placing",S.placing);$("#placeBtn").setAttribute("aria-pressed",S.placing);$("#placeBtn").textContent=S.placing?"Cliquez maintenant sur la carte":"Placer la CIBLE sur la carte";if(S.placing)$("#mapbox").scrollIntoView({behavior:"smooth",block:"center"});};
@@ -449,4 +457,4 @@ function bindAdmin(x){
   const can=!!(assets&&db&&user&&await user.canEdit());
   if(can){ADMIN.assets=assets;ADMIN.can=true;const b=$("#adminBtn");b.hidden=false;
     b.onclick=()=>{ADMIN.on=!ADMIN.on;b.setAttribute("aria-pressed",ADMIN.on);b.textContent=ADMIN.on?"Mode administrateur : activé":"Mode administrateur";if(!$("#drawer").hidden&&S.hl)openDrawer(S.hl);};}
-})();
+})().catch(e=>console.warn("Fonctions photos indisponibles :",e));
