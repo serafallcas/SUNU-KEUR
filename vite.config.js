@@ -1,8 +1,6 @@
 import { defineConfig } from 'vite';
 
-// base relative : le build fonctionne aussi bien dans Bolt qu'en sous-dossier (GitHub Pages)
+// base relative : le build fonctionne dans Bolt comme sur GitHub Pages (sous-dossier /SUNU-KEUR/)
 export default defineConfig({
   base: './',
-  server: { host: true, port: 5173 },
-  preview: { host: true, port: 4173 },
 });

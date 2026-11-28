@@ -20,14 +20,14 @@ npm run build    # build de production dans dist/
 npm run preview  # prévisualiser le build
 ```
 
-Le code du site est dans `index.html` (HTML, CSS et JavaScript en un seul fichier).
+Le HTML et le CSS sont dans `index.html`, le JavaScript dans `src/main.js`. La carte utilise Leaflet installé via npm (plus de CDN).
 
-## Utilisation
+## Mise en ligne (GitHub Pages)
 
-Le fichier `index.html` fonctionne aussi tel quel, sans build. Ouvrez-le dans un navigateur, ou publiez-le avec GitHub Pages :
+Le workflow `.github/workflows/deploy.yml` construit le site et le publie à chaque push sur `main`. À activer une seule fois :
 
 1. **Settings → Pages** du dépôt.
-2. *Source* : **Deploy from a branch**, branche `main`, dossier `/ (root)`.
+2. *Source* : **GitHub Actions**.
 3. Le site est alors disponible sur `https://serafallcas.github.io/SUNU-KEUR/`.
 
 > Les fonctions d'ajout de photos (stockage partagé) ne sont actives que dans la version hébergée sur Claude ; sur GitHub Pages, le reste du site fonctionne normalement.
